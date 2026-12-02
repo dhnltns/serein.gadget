@@ -1,0 +1,2309 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rekap Stok & Laba HP/iPhone</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+  <div id="app" class="min-h-screen flex flex-col pb-24 lg:pb-10">
+
+    <!-- Top Header / Navbar -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+        <!-- Brand & Nama Usaha -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-emerald-600 flex items-center justify-center text-white shadow-sm shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="6" y="2" width="12" height="20" rx="2.5" ry="2.5"></rect>
+              <line x1="12" y1="18" x2="12.01" y2="18" stroke-linecap="round"></line>
+            </svg>
+          </div>
+          <div class="min-w-0 hidden sm:block">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">iPhone & HP Ledger</h1>
+            <p class="text-xs text-slate-500 truncate">Rekap Stok, Kas Modal & Laba Bulanan</p>
+          </div>
+        </div>
+
+        <!-- Navigasi Desktop (lg ke atas) -->
+        <nav class="hidden lg:flex items-center gap-1 bg-slate-100 p-1 rounded-xl" aria-label="Navigasi Utama">
+          <button data-nav="dashboard" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition">Ringkasan</button>
+          <button data-nav="stock" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition">Stok & Beli</button>
+          <button data-nav="sales" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition">Penjualan</button>
+          <button data-nav="finance" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition">Modal & Biaya</button>
+          <button data-nav="data" class="nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition">Laporan & Data</button>
+        </nav>
+
+        <!-- Filter Periode Bulan & Tombol Aksi -->
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Pemilih Bulan -->
+          <div class="relative flex items-center bg-slate-100 border border-slate-200/80 rounded-xl px-2.5 py-1.5">
+            <svg class="w-4 h-4 text-indigo-600 mr-1.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <select id="global-month-select" onchange="onMonthFilterChange(this.value)" class="bg-transparent text-xs sm:text-sm font-bold text-slate-800 focus:outline-none cursor-pointer pr-1">
+              <!-- Diisi otomatis via JS -->
+            </select>
+          </div>
+
+          <button onclick="openBuyModal()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+            </svg>
+            <span>Beli Unit</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Banner Notifikasi / Toast Inline -->
+    <div id="toast-container" class="fixed top-20 right-4 left-4 sm:left-auto sm:w-96 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 space-y-6">
+
+      <!-- Banner Info Periode Aktif -->
+      <div class="bg-indigo-50/80 border border-indigo-200/80 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 animate-pulse"></span>
+          <p class="text-xs sm:text-sm text-indigo-950 font-medium">
+            Menampilkan Pencatatan Periode: <strong id="active-period-label" class="font-bold text-indigo-700">-</strong>
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="switchTab('data')" class="px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-100/70 text-indigo-700 border border-indigo-200 text-xs font-bold transition flex items-center gap-1.5 shadow-2xs">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+            </svg>
+            <span>Unduh Laporan Bulan Ini</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- TAB 1: DASHBOARD / RINGKASAN                                        -->
+      <!-- =================================================================== -->
+      <section id="view-dashboard" class="space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- 1. Posisi Modal Tersedia / Kas Aktif -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Kas / Modal Aktif</p>
+                <p id="stat-cash" class="mt-1.5 text-2xl font-extrabold text-indigo-700 tabular-nums">Rp 0</p>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
+                </svg>
+              </div>
+            </div>
+            <p class="mt-3 text-[11px] text-slate-500 leading-relaxed">
+              Posisi kas keseluruhan usaha saat ini
+            </p>
+          </div>
+
+          <!-- 2. Nilai Stok Barang di Tangan (Ready) -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Nilai Stok Ready</p>
+                <p id="stat-stock-value" class="mt-1.5 text-2xl font-extrabold text-slate-900 tabular-nums">Rp 0</p>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                </svg>
+              </div>
+            </div>
+            <p id="stat-stock-count" class="mt-3 text-[11px] text-slate-500">
+              0 unit siap jual saat ini
+            </p>
+          </div>
+
+          <!-- 3. Laba Bersih Periode Terpilih -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p id="stat-net-label" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Laba Bersih Bulan Ini</p>
+                <p id="stat-net-profit" class="mt-1.5 text-2xl font-extrabold text-emerald-600 tabular-nums">Rp 0</p>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+                </svg>
+              </div>
+            </div>
+            <p class="mt-3 text-[11px] text-slate-500">
+              Laba Kotor − Biaya Ops periode terpilih
+            </p>
+          </div>
+
+          <!-- 4. Ringkasan Unit -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-xs flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Perputaran Unit</p>
+                <div class="mt-1.5 flex items-baseline gap-2">
+                  <span id="stat-ready-count" class="text-2xl font-extrabold text-slate-900 tabular-nums">0</span>
+                  <span class="text-xs font-medium text-slate-500">Ready</span>
+                  <span class="text-slate-300">•</span>
+                  <span id="stat-sold-count" class="text-2xl font-extrabold text-emerald-600 tabular-nums">0</span>
+                  <span class="text-xs font-medium text-slate-500">Terjual</span>
+                </div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                </svg>
+              </div>
+            </div>
+            <p id="stat-total-assets" class="mt-3 text-[11px] text-slate-500 tabular-nums">
+              Total Aset (Kas + Stok Ready): Rp 0
+            </p>
+          </div>
+        </div>
+
+        <!-- Breakdown Detail Perhitungan Modal & Laba -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Rincian Arus Kas & Laba Periode -->
+          <div class="lg:col-span-2 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Rincian Arus Kas & Laba (<span id="detail-period-title">-</span>)</h2>
+                <p class="text-xs text-slate-500">Ringkasan transaksi masuk dan keluar sesuai bulan terpilih</p>
+              </div>
+              <button onclick="switchTab('finance')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 transition">
+                Atur Modal Awal
+              </button>
+            </div>
+
+            <div class="divide-y divide-slate-100 text-sm">
+              <div class="py-2.5 flex items-center justify-between">
+                <span class="text-slate-600">Modal Awal Usaha (Keseluruhan)</span>
+                <span id="detail-initial-capital" class="font-semibold text-slate-900 tabular-nums">Rp 0</span>
+              </div>
+              <div class="py-2.5 flex items-center justify-between">
+                <span class="text-slate-600">(+) Omzet Penjualan (<span class="period-short-label">Bulan Ini</span>)</span>
+                <span id="detail-total-sales" class="font-semibold text-emerald-600 tabular-nums">+ Rp 0</span>
+              </div>
+              <div class="py-2.5 flex items-center justify-between">
+                <span class="text-slate-600">(−) Pembelian Stok & Biaya Unit (<span class="period-short-label">Bulan Ini</span>)</span>
+                <span id="detail-total-purchases" class="font-semibold text-rose-600 tabular-nums">− Rp 0</span>
+              </div>
+              <div class="py-2.5 flex items-center justify-between">
+                <span class="text-slate-600">(−) Biaya Operasional (<span class="period-short-label">Bulan Ini</span>)</span>
+                <span id="detail-total-ops" class="font-semibold text-rose-600 tabular-nums">− Rp 0</span>
+              </div>
+              <div class="pt-3 flex items-center justify-between bg-slate-50 -mx-5 sm:-mx-6 px-5 sm:px-6 py-3 rounded-b-xl mt-1">
+                <span class="font-bold text-slate-900">Kas / Modal Tersedia Sekarang (Total)</span>
+                <span id="detail-cash-now" class="text-base font-extrabold text-indigo-700 tabular-nums">Rp 0</span>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-600 space-y-1">
+              <p class="font-semibold text-slate-800">Rincian Laba Bersih (<span class="period-short-label">Bulan Ini</span>):</p>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1 tabular-nums">
+                <span>Laba Kotor Terjual: <strong id="detail-gross-profit" class="text-slate-900">Rp 0</strong></span>
+                <span>Biaya Ops: <strong id="detail-ops-summary" class="text-rose-600">− Rp 0</strong></span>
+                <span>Laba Bersih: <strong id="detail-net-profit" class="text-emerald-700">Rp 0</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Penjualan Periode Ini -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs flex flex-col justify-between space-y-4">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold text-slate-900">Penjualan Periode Ini</h2>
+                <button onclick="openSellModal()" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 transition">
+                  + Catat Jual
+                </button>
+              </div>
+              <div id="dashboard-recent-sales" class="space-y-3"></div>
+            </div>
+            <button onclick="switchTab('sales')" class="w-full py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+              Lihat Riwayat Penjualan
+            </button>
+          </div>
+        </div>
+
+        <!-- Stok Ready Siap Jual (Selalu menampilkan semua stok Ready yang belum terjual) -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Stok Ready Siap Dijual (Semua Stok Aktif)</h2>
+              <p class="text-xs text-slate-500">Unit ready lintas bulan tetap tampil di sini sampai terjual</p>
+            </div>
+            <button onclick="switchTab('stock')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">
+              Kelola Semua Stok →
+            </button>
+          </div>
+          <div id="dashboard-ready-stock" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 2: MANAJEMEN STOK & PEMBELIAN HP/IPHONE                         -->
+      <!-- =================================================================== -->
+      <section id="view-stock" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Manajemen Stok & Pembelian Unit</h2>
+            <p class="text-xs text-slate-500">Menampilkan pembelian unit pada periode terpilih (atau semua stok Ready)</p>
+          </div>
+          <button onclick="openBuyModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-xs transition flex items-center justify-center gap-2 shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+            </svg>
+            <span>Tambah Pembelian Unit</span>
+          </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200/90 w-fit">
+            <button onclick="setStockFilter('all')" data-stock-filter="all" class="stock-filter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">
+              Periode Ini (<span id="count-filter-all">0</span>)
+            </button>
+            <button onclick="setStockFilter('ready')" data-stock-filter="ready" class="stock-filter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">
+              Semua Ready (<span id="count-filter-ready">0</span>)
+            </button>
+            <button onclick="setStockFilter('sold')" data-stock-filter="sold" class="stock-filter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">
+              Terjual Periode Ini (<span id="count-filter-sold">0</span>)
+            </button>
+          </div>
+
+          <div class="relative flex-1 sm:max-w-xs">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              id="stock-search-input"
+              type="text"
+              oninput="renderStockList()"
+              placeholder="Cari tipe HP, IMEI, kondisi..."
+              class="w-full pl-9 pr-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+            />
+          </div>
+        </div>
+
+        <div id="stock-list-container" class="space-y-3"></div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 3: PENCATATAN PENJUALAN & PERHITUNGAN LABA                       -->
+      <!-- =================================================================== -->
+      <section id="view-sales" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs h-fit space-y-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Catat Penjualan Unit</h2>
+              <p class="text-xs text-slate-500">Pilih stok Ready agar modal & biaya unit terhitung otomatis</p>
+            </div>
+
+            <form id="sale-form" onsubmit="handleSaleSubmit(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Sumber Unit Terjual</label>
+                <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                  <button type="button" id="sale-mode-stock" onclick="setSaleMode('stock')" class="py-2 px-3 rounded-lg text-xs font-semibold transition bg-white text-slate-900 shadow-2xs">
+                    Dari Stok Ready
+                  </button>
+                  <button type="button" id="sale-mode-manual" onclick="setSaleMode('manual')" class="py-2 px-3 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+                    Input Manual
+                  </button>
+                </div>
+              </div>
+
+              <div id="sale-stock-select-wrap">
+                <label for="sale-unit-select" class="block text-xs font-semibold text-slate-700 mb-1">Pilih Unit Ready *</label>
+                <select id="sale-unit-select" onchange="onSaleUnitChange()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+                  <option value="">-- Pilih unit HP/iPhone --</option>
+                </select>
+              </div>
+
+              <div id="sale-manual-fields" class="hidden space-y-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div>
+                  <label for="sale-manual-name" class="block text-xs font-semibold text-slate-700 mb-1">Nama / Tipe HP *</label>
+                  <input id="sale-manual-name" type="text" placeholder="Contoh: iPhone 12 128GB eks iBox" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm" />
+                </div>
+                <div>
+                  <label for="sale-manual-imei" class="block text-xs font-semibold text-slate-700 mb-1">IMEI / Kode Unit (Opsional)</label>
+                  <input id="sale-manual-imei" type="text" placeholder="Contoh: 35678910..." class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm" />
+                </div>
+              </div>
+
+              <div>
+                <label for="sale-date" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Jual *</label>
+                <input id="sale-date" type="date" required class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="sale-cost-price" class="block text-xs font-semibold text-slate-700 mb-1">Harga Beli Unit (Rp) *</label>
+                  <input id="sale-cost-price" type="text" inputmode="numeric" oninput="formatCurrencyInput(this); updateSaleProfitPreview()" required placeholder="0" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold tabular-nums" />
+                </div>
+                <div>
+                  <label for="sale-extra-cost" class="block text-xs font-semibold text-slate-700 mb-1">Biaya Tambahan Unit (Rp)</label>
+                  <input id="sale-extra-cost" type="text" inputmode="numeric" oninput="formatCurrencyInput(this); updateSaleProfitPreview()" placeholder="0" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm tabular-nums" />
+                </div>
+              </div>
+
+              <div>
+                <label for="sale-price" class="block text-xs font-semibold text-slate-700 mb-1">Harga Jual (Rp) *</label>
+                <input id="sale-price" type="text" inputmode="numeric" oninput="formatCurrencyInput(this); updateSaleProfitPreview()" required placeholder="0" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-base font-bold text-emerald-700 tabular-nums" />
+              </div>
+
+              <div>
+                <label for="sale-note" class="block text-xs font-semibold text-slate-700 mb-1">Pembeli / Catatan Transaksi (Opsional)</label>
+                <input id="sale-note" type="text" placeholder="Contoh: COD Bekasi, Transfer BCA, dll" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm" />
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200/80 space-y-1.5">
+                <div class="flex items-center justify-between text-xs text-slate-600">
+                  <span>Total Modal Unit (Beli + Tambahan):</span>
+                  <span id="sale-preview-modal" class="font-semibold text-slate-800 tabular-nums">Rp 0</span>
+                </div>
+                <div class="flex items-center justify-between text-sm pt-1 border-t border-emerald-200/60">
+                  <span class="font-bold text-emerald-950">Estimasi Laba Kotor Unit:</span>
+                  <span id="sale-preview-profit" class="font-extrabold text-emerald-700 tabular-nums">Rp 0</span>
+                </div>
+              </div>
+
+              <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-bold shadow-xs transition">
+                Simpan Penjualan & Update Stok
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-7 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Riwayat Penjualan (<span class="period-short-label">Bulan Ini</span>)</h2>
+                <p class="text-xs text-slate-500">Laba Kotor = Harga Jual − (Harga Beli + Biaya Tambahan Unit)</p>
+              </div>
+              <div class="text-right">
+                <span class="text-[11px] font-semibold uppercase text-slate-400 block">Laba Kotor Periode</span>
+                <span id="sales-total-gross-profit" class="text-base font-extrabold text-emerald-600 tabular-nums">Rp 0</span>
+              </div>
+            </div>
+
+            <div id="sales-list-container" class="space-y-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 4: MODAL AWAL & BIAYA OPERASIONAL                               -->
+      <!-- =================================================================== -->
+      <section id="view-finance" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs h-fit space-y-5">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Pengaturan Modal Awal Usaha</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Modal awal digunakan sebagai titik acuan perhitungan posisi Kas Aktif keseluruhan</p>
+            </div>
+
+            <form id="capital-form" onsubmit="handleCapitalSubmit(event)" class="space-y-3.5">
+              <div>
+                <label for="initial-capital-input" class="block text-xs font-semibold text-slate-700 mb-1">Nominal Modal Awal (Rp)</label>
+                <input
+                  id="initial-capital-input"
+                  type="text"
+                  inputmode="numeric"
+                  oninput="formatCurrencyInput(this)"
+                  required
+                  placeholder="0"
+                  class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-base font-bold text-indigo-700 tabular-nums"
+                />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+                Simpan Modal Awal
+              </button>
+            </form>
+
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2 text-xs">
+              <p class="font-bold text-slate-800">Ringkasan Biaya Operasional (<span class="period-short-label">Bulan Ini</span>)</p>
+              <p class="text-slate-600 leading-relaxed">
+                Biaya operasional dicatat sesuai tanggal transaksi sehingga laporan laba bersih tiap bulan terpisah rapi.
+              </p>
+              <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between font-semibold text-slate-800 tabular-nums">
+                <span>Biaya Ops Periode Terpilih:</span>
+                <span id="finance-total-ops" class="text-rose-600">Rp 0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs space-y-5">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Biaya Operasional (<span class="period-short-label">Bulan Ini</span>)</h2>
+              <p class="text-xs text-slate-500">Catat pengeluaran operasional agar Laba Bersih bulanan tetap presisi</p>
+            </div>
+
+            <form id="ops-form" onsubmit="handleOpsSubmit(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-slate-50/90 p-4 rounded-xl border border-slate-200/70">
+              <div class="sm:col-span-4">
+                <label for="ops-date" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal *</label>
+                <input id="ops-date" type="date" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm" />
+              </div>
+              <div class="sm:col-span-4">
+                <label for="ops-category" class="block text-xs font-semibold text-slate-700 mb-1">Kategori *</label>
+                <input id="ops-category" type="text" required placeholder="Contoh: Packing / Iklan" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm" />
+              </div>
+              <div class="sm:col-span-4">
+                <label for="ops-amount" class="block text-xs font-semibold text-slate-700 mb-1">Nominal (Rp) *</label>
+                <input id="ops-amount" type="text" inputmode="numeric" oninput="formatCurrencyInput(this)" required placeholder="0" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-semibold tabular-nums" />
+              </div>
+              <div class="sm:col-span-8">
+                <label for="ops-note" class="block text-xs font-semibold text-slate-700 mb-1">Keterangan (Opsional)</label>
+                <input id="ops-note" type="text" placeholder="Contoh: Bubble wrap, box, kuota, bensin COD" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm" />
+              </div>
+              <div class="sm:col-span-4 flex items-end">
+                <button type="submit" class="w-full py-2 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
+                  + Tambah Biaya
+                </button>
+              </div>
+            </form>
+
+            <div id="ops-list-container" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 5: UNDUH LAPORAN BULANAN & PORTABILITAS DATA                    -->
+      <!-- =================================================================== -->
+      <section id="view-data" class="hidden space-y-6">
+        <!-- MENU UNDUH LAPORAN BULANAN -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Menu Unduh Laporan Bulanan</h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Pilih bulan laporan yang ingin diunduh dalam format Excel/CSV atau Dokumen Laporan Cetak (HTML/PDF).
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="report-month-select" class="text-xs font-semibold text-slate-600">Bulan Laporan:</label>
+              <select id="report-month-select" onchange="updateReportPreviewCard()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-indigo-700 focus:outline-none">
+                <!-- Diisi otomatis via JS -->
+              </select>
+            </div>
+          </div>
+
+          <!-- Kartu Pratinjau Ringkasan Bulan Laporan -->
+          <div id="report-preview-box" class="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-50 to-indigo-50/40 border border-slate-200/90 grid grid-cols-2 sm:grid-cols-4 gap-4 tabular-nums">
+            <div>
+              <span class="text-[11px] font-semibold text-slate-500 block">Unit Dibeli</span>
+              <span id="rep-prev-bought" class="text-base sm:text-lg font-extrabold text-slate-900">0 unit</span>
+            </div>
+            <div>
+              <span class="text-[11px] font-semibold text-slate-500 block">Unit Terjual</span>
+              <span id="rep-prev-sold" class="text-base sm:text-lg font-extrabold text-indigo-700">0 unit</span>
+            </div>
+            <div>
+              <span class="text-[11px] font-semibold text-slate-500 block">Omzet Penjualan</span>
+              <span id="rep-prev-sales" class="text-base sm:text-lg font-extrabold text-slate-900">Rp 0</span>
+            </div>
+            <div>
+              <span class="text-[11px] font-semibold text-slate-500 block">Laba Bersih Bulan</span>
+              <span id="rep-prev-net" class="text-base sm:text-lg font-extrabold text-emerald-600">Rp 0</span>
+            </div>
+          </div>
+
+          <!-- Tombol Unduh Laporan -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Unduh CSV / Excel -->
+            <div class="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 space-y-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0">
+                  XLS
+                </div>
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Unduh Rekap Excel / CSV (.csv)</h3>
+                  <p class="text-xs text-slate-600">Berisi tabel rincian penjualan, pembelian unit, biaya operasional & laba bersih bulanan</p>
+                </div>
+              </div>
+              <button onclick="downloadMonthlyCSV()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-2xs transition flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                </svg>
+                <span>Download Laporan Bulanan (.csv)</span>
+              </button>
+            </div>
+
+            <!-- Unduh Laporan Cetak HTML / PDF -->
+            <div class="p-4 rounded-2xl border border-indigo-200 bg-indigo-50/40 space-y-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shrink-0">
+                  PDF
+                </div>
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Unduh Dokumen Laporan Siap Cetak (.html)</h3>
+                  <p class="text-xs text-slate-600">Tampilan laporan formal rapi untuk arsip pembukuan atau langsung simpan sebagai PDF</p>
+                </div>
+              </div>
+              <button onclick="downloadMonthlyPrintReport()" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-2xs transition flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                </svg>
+                <span>Download Dokumen Laporan (.html)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- BACKUP & RESTORE DATABASE -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-xs space-y-5">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Backup, Restore & Reset Database</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Seluruh data tersimpan otomatis di penyimpanan lokal browser (<code class="text-indigo-600">localStorage</code>).
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-slate-200 text-slate-800 flex items-center justify-center font-bold">↓</div>
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Export Full Backup (JSON)</h3>
+                  <p class="text-xs text-slate-500">Cadangkan seluruh data lintas bulan</p>
+                </div>
+              </div>
+              <button onclick="exportBackupJSON()" class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold transition">
+                Download Backup (.json)
+              </button>
+            </div>
+
+            <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">↑</div>
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Import / Restore Data (JSON)</h3>
+                  <p class="text-xs text-slate-500">Pulihkan data dari file backup JSON</p>
+                </div>
+              </div>
+              <label class="block w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold text-center cursor-pointer transition">
+                <span>Pilih File Backup (.json)</span>
+                <input type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden" />
+              </label>
+            </div>
+
+            <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">✦</div>
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Isi Data Contoh Multi-Bulan</h3>
+                  <p class="text-xs text-slate-500">Muat data simulasi untuk mencoba fitur laporan bulanan</p>
+                </div>
+              </div>
+              <button onclick="requestLoadSampleData()" class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-semibold transition">
+                Muat Data Contoh
+              </button>
+            </div>
+
+            <div class="p-4 rounded-2xl border border-rose-200 bg-rose-50/40 space-y-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold">!</div>
+                <div>
+                  <h3 class="text-sm font-bold text-rose-900">Reset Seluruh Data</h3>
+                  <p class="text-xs text-rose-700/80">Kosongkan semua data dan mulai pembukuan baru</p>
+                </div>
+              </div>
+              <button onclick="requestResetData()" class="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold transition">
+                Reset Data & Mulai Baru
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- BOTTOM NAVIGATION BAR (MOBILE / TABLET < lg)                          -->
+    <!-- ===================================================================== -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-1 py-1.5" aria-label="Navigasi Mobile">
+      <div class="max-w-md mx-auto grid grid-cols-5 gap-1">
+        <button data-nav="dashboard" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] font-semibold transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+          </svg>
+          <span>Ringkas</span>
+        </button>
+
+        <button data-nav="stock" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] font-semibold transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+          </svg>
+          <span>Stok</span>
+        </button>
+
+        <button data-nav="sales" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] font-semibold transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+          </svg>
+          <span>Jual</span>
+        </button>
+
+        <button data-nav="finance" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] font-semibold transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+          </svg>
+          <span>Modal</span>
+        </button>
+
+        <button data-nav="data" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] font-semibold transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+          </svg>
+          <span>Laporan</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL FORM: TAMBAH / EDIT PEMBELIAN UNIT                              -->
+    <!-- ===================================================================== -->
+    <div id="buy-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-2xs overflow-y-auto">
+      <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 overflow-hidden my-auto">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <h3 id="buy-modal-title" class="text-base font-bold text-slate-900">Input Pembelian Unit HP/iPhone</h3>
+          <button onclick="closeBuyModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="Tutup">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+
+        <form id="buy-form" onsubmit="handleBuySubmit(event)" class="p-5 space-y-4">
+          <input type="hidden" id="buy-edit-id" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="buy-date" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Beli *</label>
+              <input id="buy-date" type="date" required class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label for="buy-status" class="block text-xs font-semibold text-slate-700 mb-1">Status Awal *</label>
+              <select id="buy-status" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium">
+                <option value="ready">Ready (Stok di Tangan)</option>
+                <option value="sold">Terjual</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="buy-name" class="block text-xs font-semibold text-slate-700 mb-1">Nama / Tipe HP *</label>
+            <input id="buy-name" type="text" required placeholder="Contoh: iPhone 13 128GB Midnight" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="buy-imei" class="block text-xs font-semibold text-slate-700 mb-1">IMEI / Serial / Kode Unit</label>
+              <input id="buy-imei" type="text" placeholder="Contoh: 354918203948112" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label for="buy-condition" class="block text-xs font-semibold text-slate-700 mb-1">Kondisi / Keterangan</label>
+              <input id="buy-condition" type="text" placeholder="Contoh: iBox Fullset, BH 92%, Mulus" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="buy-cost-price" class="block text-xs font-semibold text-slate-700 mb-1">Harga Beli / Modal Unit (Rp) *</label>
+              <input id="buy-cost-price" type="text" inputmode="numeric" oninput="formatCurrencyInput(this)" required placeholder="0" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 tabular-nums" />
+            </div>
+            <div>
+              <label for="buy-extra-cost" class="block text-xs font-semibold text-slate-700 mb-1">Biaya Tambahan Unit (Rp)</label>
+              <input id="buy-extra-cost" type="text" inputmode="numeric" oninput="formatCurrencyInput(this)" placeholder="0" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm tabular-nums" />
+              <span class="text-[11px] text-slate-400">Misal: ganti baterai, LCD, case, servis</span>
+            </div>
+          </div>
+
+          <div class="pt-2 flex items-center justify-end gap-2.5">
+            <button type="button" onclick="closeBuyModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-sm font-semibold text-slate-700 transition">
+              Batal
+            </button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-xs transition">
+              Simpan Unit
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL FORM: TANDAI TERJUAL / JUAL UNIT CEPAT                          -->
+    <!-- ===================================================================== -->
+    <div id="quick-sell-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-2xs overflow-y-auto">
+      <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 overflow-hidden my-auto">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">Tandai Unit Terjual</h3>
+          <button onclick="closeQuickSellModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="Tutup">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+
+        <form id="quick-sell-form" onsubmit="handleQuickSellSubmit(event)" class="p-5 space-y-4">
+          <input type="hidden" id="quick-sell-unit-id" />
+
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
+            <p id="quick-sell-unit-title" class="text-sm font-bold text-slate-900">-</p>
+            <p id="quick-sell-unit-sub" class="text-xs text-slate-500">-</p>
+            <p id="quick-sell-unit-modal" class="text-xs font-semibold text-indigo-700 tabular-nums pt-1">Modal Unit: Rp 0</p>
+          </div>
+
+          <div>
+            <label for="quick-sell-date" class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Jual *</label>
+            <input id="quick-sell-date" type="date" required class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm" />
+          </div>
+
+          <div>
+            <label for="quick-sell-price" class="block text-xs font-semibold text-slate-700 mb-1">Harga Jual (Rp) *</label>
+            <input id="quick-sell-price" type="text" inputmode="numeric" oninput="formatCurrencyInput(this); updateQuickSellProfit()" required placeholder="0" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-base font-bold text-emerald-700 tabular-nums" />
+          </div>
+
+          <div>
+            <label for="quick-sell-note" class="block text-xs font-semibold text-slate-700 mb-1">Pembeli / Catatan (Opsional)</label>
+            <input id="quick-sell-note" type="text" placeholder="Contoh: Pembeli toko / Shopee / COD" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm" />
+          </div>
+
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-between text-sm">
+            <span class="font-semibold text-emerald-950">Laba Kotor Unit:</span>
+            <span id="quick-sell-profit-preview" class="font-extrabold text-emerald-700 tabular-nums">Rp 0</span>
+          </div>
+
+          <div class="pt-1 flex items-center justify-end gap-2">
+            <button type="button" onclick="closeQuickSellModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-sm font-semibold text-slate-700 transition">
+              Batal
+            </button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition">
+              Konfirmasi Terjual
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL KONFIRMASI AKSI                                                 -->
+    <!-- ===================================================================== -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-2xs">
+      <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl border border-slate-200 p-5 space-y-4">
+        <div class="space-y-1.5">
+          <h3 id="confirm-title" class="text-base font-bold text-slate-900">Konfirmasi Tindakan</h3>
+          <p id="confirm-message" class="text-xs sm:text-sm text-slate-600 leading-relaxed">Apakah Anda yakin?</p>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="confirm-cancel-btn" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 transition">
+            Batal
+          </button>
+          <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold transition">
+            Ya, Lanjutkan
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- JAVASCRIPT: STATE, FILTER BULANAN, UNDUH LAPORAN & RENDER UI            -->
+  <!-- ======================================================================= -->
+  <script>
+    const STORAGE_KEY = 'iphone_hp_ledger_v1';
+
+    const NAMA_BULAN = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+
+    function getTodayISO() {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      return new Date(now.getTime() - offset).toISOString().split('T')[0];
+    }
+
+    function getCurrentMonthKey() {
+      return getTodayISO().slice(0, 7); // YYYY-MM
+    }
+
+    /**
+     * Format YYYY-MM menjadi teks seperti "Desember 2026" atau "Semua Waktu".
+     */
+    function formatMonthLabel(monthKey) {
+      if (!monthKey || monthKey === 'all') return 'Semua Waktu (Kumulatif)';
+      const [year, month] = monthKey.split('-');
+      const mIndex = parseInt(month, 10) - 1;
+      if (mIndex >= 0 && mIndex < 12) {
+        return `${NAMA_BULAN[mIndex]} ${year}`;
+      }
+      return monthKey;
+    }
+
+    /**
+     * Menghasilkan tanggal default untuk form input sesuai bulan yang sedang dipilih.
+     */
+    function getDefaultDateForSelectedMonth() {
+      const today = getTodayISO();
+      if (state.selectedMonth === 'all' || today.startsWith(state.selectedMonth)) {
+        return today;
+      }
+      return `${state.selectedMonth}-01`;
+    }
+
+    function createSampleData() {
+      const currentMonth = getCurrentMonthKey();
+      const [y, m] = currentMonth.split('-').map(Number);
+      const prevDateObj = new Date(y, m - 2, 15);
+      const prevMonth = `${prevDateObj.getFullYear()}-${String(prevDateObj.getMonth() + 1).padStart(2, '0')}`;
+
+      return {
+        initialCapital: 35000000,
+        units: [
+          {
+            id: 'unit-1',
+            purchaseDate: `${currentMonth}-02`,
+            name: 'iPhone 13 128GB Midnight',
+            imei: '354819204819201',
+            condition: 'Ex iBox • BH 91% • Mulus',
+            costPrice: 6850000,
+            extraCost: 100000,
+            status: 'ready',
+          },
+          {
+            id: 'unit-2',
+            purchaseDate: `${currentMonth}-05`,
+            name: 'iPhone 14 Pro 128GB Space Black',
+            imei: '359102847561029',
+            condition: 'Inter Resmi • BH 89% • Normal',
+            costPrice: 10900000,
+            extraCost: 150000,
+            status: 'ready',
+          },
+          {
+            id: 'unit-3',
+            purchaseDate: `${prevMonth}-18`,
+            name: 'Samsung Galaxy S23 256GB Phantom Black',
+            imei: '351928374650192',
+            condition: 'SEIN Fullset • Mulus 98%',
+            costPrice: 6200000,
+            extraCost: 0,
+            status: 'ready',
+          },
+          {
+            id: 'unit-4',
+            purchaseDate: `${currentMonth}-01`,
+            name: 'iPhone 12 128GB Blue',
+            imei: '357482910384756',
+            condition: 'Ex iBox • BH 88% • Lecet pemakaian',
+            costPrice: 4850000,
+            extraCost: 250000,
+            status: 'sold',
+          },
+          {
+            id: 'unit-5',
+            purchaseDate: `${prevMonth}-10`,
+            name: 'iPhone 11 64GB Black',
+            imei: '352019384756102',
+            condition: 'Ex iBox • BH 86% • Mulus',
+            costPrice: 3650000,
+            extraCost: 50000,
+            status: 'sold',
+          },
+        ],
+        sales: [
+          {
+            id: 'sale-1',
+            unitId: 'unit-4',
+            saleDate: `${currentMonth}-08`,
+            unitName: 'iPhone 12 128GB Blue',
+            imei: '357482910384756',
+            costPrice: 4850000,
+            extraCost: 250000,
+            salePrice: 5850000,
+            note: 'COD Harapan Indah, Bekasi',
+          },
+          {
+            id: 'sale-2',
+            unitId: 'unit-5',
+            saleDate: `${prevMonth}-24`,
+            unitName: 'iPhone 11 64GB Black',
+            imei: '352019384756102',
+            costPrice: 3650000,
+            extraCost: 50000,
+            salePrice: 4350000,
+            note: 'Transfer BCA • Kirim instan',
+          },
+        ],
+        expenses: [
+          {
+            id: 'exp-1',
+            date: `${currentMonth}-03`,
+            category: 'Packing & Perlengkapan',
+            amount: 120000,
+            note: 'Bubble wrap, dus box, lakban & sim ejector',
+          },
+          {
+            id: 'exp-2',
+            date: `${prevMonth}-14`,
+            category: 'Transport & Kuota',
+            amount: 85000,
+            note: 'Bensin COD & paket data promosi',
+          },
+        ],
+      };
+    }
+
+    let state = {
+      activeTab: 'dashboard',
+      selectedMonth: getCurrentMonthKey(),
+      stockFilter: 'all',
+      saleMode: 'stock',
+      data: createSampleData(),
+    };
+
+    let pendingConfirmAction = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          state.data = createSampleData();
+          saveState();
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          state.data = {
+            initialCapital: Number(parsed.initialCapital) || 0,
+            units: Array.isArray(parsed.units) ? parsed.units : [],
+            sales: Array.isArray(parsed.sales) ? parsed.sales : [],
+            expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+          };
+        }
+      } catch (err) {
+        console.error('Gagal memuat data localStorage:', err);
+        state.data = createSampleData();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+      } catch (err) {
+        console.error('Gagal menyimpan ke localStorage:', err);
+        showToast('Penyimpanan penuh atau diblokir browser.', 'error');
+      }
+    }
+
+    function formatRupiah(amount) {
+      const num = Number(amount) || 0;
+      const absFormatted = Math.abs(Math.round(num)).toLocaleString('id-ID');
+      return `${num < 0 ? '− ' : ''}Rp ${absFormatted}`;
+    }
+
+    function parseRupiahInput(val) {
+      if (typeof val === 'number') return Math.round(val);
+      const digitsOnly = String(val || '').replace(/[^\d]/g, '');
+      return digitsOnly ? parseInt(digitsOnly, 10) : 0;
+    }
+
+    function formatCurrencyInput(inputEl) {
+      const num = parseRupiahInput(inputEl.value);
+      inputEl.value = num > 0 ? num.toLocaleString('id-ID') : '';
+    }
+
+    function setCurrencyInput(inputEl, amount) {
+      const num = Math.max(0, Math.round(Number(amount) || 0));
+      inputEl.value = num > 0 ? num.toLocaleString('id-ID') : '';
+    }
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colorMap = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        warning: 'bg-amber-900 text-white border-amber-700',
+        error: 'bg-rose-900 text-white border-rose-700',
+        info: 'bg-slate-900 text-white border-slate-700',
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium transition-all ${colorMap[type] || colorMap.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 2800);
+    }
+
+    /**
+     * Mengumpulkan daftar seluruh bulan unik dari data transaksi + bulan berjalan.
+     */
+    function getAvailableMonths() {
+      const set = new Set();
+      set.add(getCurrentMonthKey());
+
+      state.data.units.forEach((u) => {
+        if (u.purchaseDate && u.purchaseDate.length >= 7) set.add(u.purchaseDate.slice(0, 7));
+      });
+      state.data.sales.forEach((s) => {
+        if (s.saleDate && s.saleDate.length >= 7) set.add(s.saleDate.slice(0, 7));
+      });
+      state.data.expenses.forEach((e) => {
+        if (e.date && e.date.length >= 7) set.add(e.date.slice(0, 7));
+      });
+
+      return Array.from(set).sort((a, b) => b.localeCompare(a));
+    }
+
+    /**
+     * Sinkronisasi dropdown bulan di Header dan di Tab Unduh Laporan.
+     */
+    function syncMonthSelectors() {
+      const months = getAvailableMonths();
+      if (state.selectedMonth !== 'all' && !months.includes(state.selectedMonth)) {
+        state.selectedMonth = months[0] || getCurrentMonthKey();
+      }
+
+      const globalSelect = document.getElementById('global-month-select');
+      const reportSelect = document.getElementById('report-month-select');
+
+      const optionsHTML =
+        months.map((m) => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('') +
+        `<option value="all">Semua Bulan</option>`;
+
+      globalSelect.innerHTML = optionsHTML;
+      globalSelect.value = state.selectedMonth;
+
+      if (reportSelect) {
+        const prevReportMonth = reportSelect.value;
+        reportSelect.innerHTML = months
+          .map((m) => `<option value="${m}">${formatMonthLabel(m)}</option>`)
+          .join('');
+        if (months.includes(prevReportMonth)) {
+          reportSelect.value = prevReportMonth;
+        } else if (state.selectedMonth !== 'all') {
+          reportSelect.value = state.selectedMonth;
+        }
+      }
+    }
+
+    function onMonthFilterChange(val) {
+      state.selectedMonth = val;
+      if (val !== 'all') {
+        const reportSelect = document.getElementById('report-month-select');
+        if (reportSelect) reportSelect.value = val;
+      }
+      renderAll();
+    }
+
+    function matchesMonth(dateStr, monthKey) {
+      if (!monthKey || monthKey === 'all') return true;
+      return String(dateStr || '').startsWith(monthKey);
+    }
+
+    /**
+     * Menghitung metrik keseluruhan (untuk posisi Kas & Stok Ready) sekaligus metrik periode terpilih.
+     */
+    function calculateMetrics(monthKey = state.selectedMonth) {
+      const { initialCapital, units, sales, expenses } = state.data;
+
+      // 1. Posisi Keseluruhan (Kas Aktif & Stok Ready saat ini)
+      const allPurchases = units.reduce((sum, u) => sum + (Number(u.costPrice) || 0) + (Number(u.extraCost) || 0), 0);
+      const allSalesRevenue = sales.reduce((sum, s) => sum + (Number(s.salePrice) || 0), 0);
+      const allExpenses = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+      const readyUnits = units.filter((u) => u.status === 'ready');
+      const stockValue = readyUnits.reduce((sum, u) => sum + (Number(u.costPrice) || 0) + (Number(u.extraCost) || 0), 0);
+
+      const cashAvailable = initialCapital + allSalesRevenue - allPurchases - allExpenses;
+      const totalAssets = cashAvailable + stockValue;
+
+      // 2. Filter Transaksi Berdasarkan Bulan Terpilih
+      const periodUnits = units.filter((u) => matchesMonth(u.purchaseDate, monthKey));
+      const periodSales = sales.filter((s) => matchesMonth(s.saleDate, monthKey));
+      const periodExpenses = expenses.filter((e) => matchesMonth(e.date, monthKey));
+
+      const periodPurchases = periodUnits.reduce((sum, u) => sum + (Number(u.costPrice) || 0) + (Number(u.extraCost) || 0), 0);
+
+      let periodSalesRevenue = 0;
+      let periodGrossProfit = 0;
+      periodSales.forEach((s) => {
+        const salePrice = Number(s.salePrice) || 0;
+        const unitModal = (Number(s.costPrice) || 0) + (Number(s.extraCost) || 0);
+        periodSalesRevenue += salePrice;
+        periodGrossProfit += salePrice - unitModal;
+      });
+
+      const periodExpensesTotal = periodExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+      const periodNetProfit = periodGrossProfit - periodExpensesTotal;
+
+      return {
+        initialCapital,
+        cashAvailable,
+        stockValue,
+        readyCount: readyUnits.length,
+        totalAssets,
+        // Metrik periode
+        periodUnits,
+        periodSales,
+        periodExpenses,
+        periodSoldCount: periodSales.length,
+        periodPurchases,
+        periodSalesRevenue,
+        periodGrossProfit,
+        periodExpensesTotal,
+        periodNetProfit,
+      };
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      const views = ['dashboard', 'stock', 'sales', 'finance', 'data'];
+      views.forEach((v) => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) el.classList.toggle('hidden', v !== tabName);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const isActive = btn.dataset.nav === tabName;
+        btn.className = `nav-btn px-3 py-2 rounded-lg text-sm font-semibold transition ${
+          isActive ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+        }`;
+      });
+
+      document.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
+        const isActive = btn.dataset.nav === tabName;
+        btn.className = `mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[11px] font-semibold transition ${
+          isActive ? 'text-indigo-700 bg-indigo-50/90' : 'text-slate-500 hover:text-slate-800'
+        }`;
+      });
+
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderAll() {
+      syncMonthSelectors();
+      const periodLabel = formatMonthLabel(state.selectedMonth);
+      document.getElementById('active-period-label').textContent = periodLabel;
+      document.getElementById('detail-period-title').textContent = periodLabel;
+      document.querySelectorAll('.period-short-label').forEach((el) => {
+        el.textContent = state.selectedMonth === 'all' ? 'Semua Waktu' : periodLabel;
+      });
+
+      const m = calculateMetrics(state.selectedMonth);
+      renderDashboard(m);
+      renderStockList();
+      renderSalesSection(m);
+      renderFinanceSection(m);
+      updateReportPreviewCard();
+    }
+
+    function renderDashboard(m) {
+      const cashEl = document.getElementById('stat-cash');
+      cashEl.textContent = formatRupiah(m.cashAvailable);
+      cashEl.className = `mt-1.5 text-2xl font-extrabold tabular-nums ${
+        m.cashAvailable >= 0 ? 'text-indigo-700' : 'text-rose-600'
+      }`;
+
+      document.getElementById('stat-stock-value').textContent = formatRupiah(m.stockValue);
+      document.getElementById('stat-stock-count').textContent = `${m.readyCount} unit siap jual saat ini`;
+
+      document.getElementById('stat-net-label').textContent =
+        state.selectedMonth === 'all' ? 'Total Laba Bersih' : `Laba Bersih (${formatMonthLabel(state.selectedMonth)})`;
+      const netEl = document.getElementById('stat-net-profit');
+      netEl.textContent = formatRupiah(m.periodNetProfit);
+      netEl.className = `mt-1.5 text-2xl font-extrabold tabular-nums ${
+        m.periodNetProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'
+      }`;
+
+      document.getElementById('stat-ready-count').textContent = m.readyCount;
+      document.getElementById('stat-sold-count').textContent = m.periodSoldCount;
+      document.getElementById('stat-total-assets').textContent = `Total Aset (Kas + Stok Ready): ${formatRupiah(m.totalAssets)}`;
+
+      // Detail Arus Kas & Laba Periode
+      document.getElementById('detail-initial-capital').textContent = formatRupiah(m.initialCapital);
+      document.getElementById('detail-total-sales').textContent = `+ ${formatRupiah(m.periodSalesRevenue)}`;
+      document.getElementById('detail-total-purchases').textContent = `− ${formatRupiah(m.periodPurchases)}`;
+      document.getElementById('detail-total-ops').textContent = `− ${formatRupiah(m.periodExpensesTotal)}`;
+
+      const cashNowEl = document.getElementById('detail-cash-now');
+      cashNowEl.textContent = formatRupiah(m.cashAvailable);
+      cashNowEl.className = `text-base font-extrabold tabular-nums ${
+        m.cashAvailable >= 0 ? 'text-indigo-700' : 'text-rose-600'
+      }`;
+
+      document.getElementById('detail-gross-profit').textContent = formatRupiah(m.periodGrossProfit);
+      document.getElementById('detail-ops-summary').textContent = `− ${formatRupiah(m.periodExpensesTotal)}`;
+      const detailNetEl = document.getElementById('detail-net-profit');
+      detailNetEl.textContent = formatRupiah(m.periodNetProfit);
+      detailNetEl.className = m.periodNetProfit >= 0 ? 'text-emerald-700' : 'text-rose-600';
+
+      // Penjualan Periode Ini
+      const recentSalesContainer = document.getElementById('dashboard-recent-sales');
+      if (m.periodSales.length === 0) {
+        recentSalesContainer.innerHTML = `
+          <div class="py-6 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            Belum ada penjualan pada periode ini.
+          </div>
+        `;
+      } else {
+        const latestSales = [...m.periodSales].slice(-4).reverse();
+        recentSalesContainer.innerHTML = latestSales
+          .map((s) => {
+            const modalUnit = (Number(s.costPrice) || 0) + (Number(s.extraCost) || 0);
+            const profit = (Number(s.salePrice) || 0) - modalUnit;
+            return `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-slate-900 truncate">${escapeHTML(s.unitName)}</p>
+                  <p class="text-[11px] text-slate-500 tabular-nums">Jual ${formatRupiah(s.salePrice)} • ${escapeHTML(s.saleDate)}</p>
+                </div>
+                <span class="text-xs font-extrabold px-2 py-1 rounded-lg tabular-nums shrink-0 ${
+                  profit >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                }">
+                  ${profit >= 0 ? '+' : ''}${formatRupiah(profit)}
+                </span>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      // Semua Stok Ready
+      const readyContainer = document.getElementById('dashboard-ready-stock');
+      const readyUnits = state.data.units.filter((u) => u.status === 'ready');
+      if (readyUnits.length === 0) {
+        readyContainer.innerHTML = `
+          <div class="col-span-full py-8 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            Stok Ready kosong. Klik <strong>Beli Unit</strong> untuk menambah stok HP/iPhone.
+          </div>
+        `;
+      } else {
+        readyContainer.innerHTML = readyUnits
+          .slice(0, 6)
+          .map((u) => {
+            const modalUnit = (Number(u.costPrice) || 0) + (Number(u.extraCost) || 0);
+            return `
+              <div class="p-4 rounded-xl border border-slate-200/90 hover:border-indigo-300 bg-slate-50/40 flex flex-col justify-between gap-3 transition">
+                <div>
+                  <div class="flex items-start justify-between gap-2">
+                    <h3 class="text-sm font-bold text-slate-900 leading-snug">${escapeHTML(u.name)}</h3>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 text-indigo-800 shrink-0">READY</span>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-1 truncate">${escapeHTML(u.condition || 'Tanpa keterangan')}${u.imei ? ` • ${escapeHTML(u.imei)}` : ''}</p>
+                </div>
+                <div class="flex items-center justify-between pt-2 border-t border-slate-200/60">
+                  <div>
+                    <span class="text-[10px] text-slate-400 block">Modal Unit</span>
+                    <span class="text-sm font-extrabold text-slate-900 tabular-nums">${formatRupiah(modalUnit)}</span>
+                  </div>
+                  <button onclick="openQuickSellModal('${u.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+                    Jual
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+    }
+
+    function setStockFilter(filter) {
+      state.stockFilter = filter;
+      renderStockList();
+    }
+
+    function renderStockList() {
+      const periodUnits = state.data.units.filter((u) => matchesMonth(u.purchaseDate, state.selectedMonth));
+      const allReadyUnits = state.data.units.filter((u) => u.status === 'ready');
+      const periodSoldUnits = periodUnits.filter((u) => u.status === 'sold');
+
+      document.getElementById('count-filter-all').textContent = periodUnits.length;
+      document.getElementById('count-filter-ready').textContent = allReadyUnits.length;
+      document.getElementById('count-filter-sold').textContent = periodSoldUnits.length;
+
+      document.querySelectorAll('.stock-filter-btn').forEach((btn) => {
+        const active = btn.dataset.stockFilter === state.stockFilter;
+        btn.className = `stock-filter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+          active ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+        }`;
+      });
+
+      let sourceList = periodUnits;
+      if (state.stockFilter === 'ready') {
+        sourceList = allReadyUnits;
+      } else if (state.stockFilter === 'sold') {
+        sourceList = periodSoldUnits;
+      }
+
+      const query = (document.getElementById('stock-search-input')?.value || '').trim().toLowerCase();
+      const filtered = sourceList.filter((u) => {
+        return (
+          !query ||
+          String(u.name || '').toLowerCase().includes(query) ||
+          String(u.imei || '').toLowerCase().includes(query) ||
+          String(u.condition || '').toLowerCase().includes(query)
+        );
+      });
+
+      const container = document.getElementById('stock-list-container');
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-slate-200/90 text-sm text-slate-500">
+            Tidak ada unit yang cocok dengan filter periode atau pencarian.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((u) => {
+          const costPrice = Number(u.costPrice) || 0;
+          const extraCost = Number(u.extraCost) || 0;
+          const totalModal = costPrice + extraCost;
+          const isReady = u.status === 'ready';
+
+          return `
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="space-y-1.5 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                    isReady ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800'
+                  }">
+                    ${isReady ? 'READY' : 'TERJUAL'}
+                  </span>
+                  <span class="text-xs text-slate-400 tabular-nums">Beli: ${escapeHTML(u.purchaseDate)}</span>
+                  ${u.imei ? `<span class="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">IMEI: ${escapeHTML(u.imei)}</span>` : ''}
+                </div>
+                <h3 class="text-sm sm:text-base font-bold text-slate-900">${escapeHTML(u.name)}</h3>
+                <p class="text-xs text-slate-500">${escapeHTML(u.condition || 'Kondisi standar')}</p>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between md:justify-end gap-4 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100">
+                <div class="text-left md:text-right tabular-nums">
+                  <span class="text-[11px] text-slate-400 block">Total Modal Unit</span>
+                  <span class="text-sm sm:text-base font-extrabold text-slate-900">${formatRupiah(totalModal)}</span>
+                  <span class="text-[11px] text-slate-500 block">
+                    Beli ${formatRupiah(costPrice)}${extraCost > 0 ? ` + Tambahan ${formatRupiah(extraCost)}` : ''}
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                  ${
+                    isReady
+                      ? `<button onclick="openQuickSellModal('${u.id}')" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+                          Jual
+                        </button>`
+                      : ''
+                  }
+                  <button onclick="openBuyModal('${u.id}')" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+                    Edit
+                  </button>
+                  <button onclick="requestDeleteUnit('${u.id}')" class="px-3 py-2 rounded-xl border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-semibold transition">
+                    Hapus
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function openBuyModal(unitId = null) {
+      const modal = document.getElementById('buy-modal');
+      const title = document.getElementById('buy-modal-title');
+      document.getElementById('buy-form').reset();
+      document.getElementById('buy-edit-id').value = '';
+      document.getElementById('buy-date').value = getDefaultDateForSelectedMonth();
+      document.getElementById('buy-status').value = 'ready';
+
+      if (unitId) {
+        const unit = state.data.units.find((u) => u.id === unitId);
+        if (!unit) return;
+        title.textContent = 'Edit Data Pembelian Unit';
+        document.getElementById('buy-edit-id').value = unit.id;
+        document.getElementById('buy-date').value = unit.purchaseDate || getDefaultDateForSelectedMonth();
+        document.getElementById('buy-status').value = unit.status || 'ready';
+        document.getElementById('buy-name').value = unit.name || '';
+        document.getElementById('buy-imei').value = unit.imei || '';
+        document.getElementById('buy-condition').value = unit.condition || '';
+        setCurrencyInput(document.getElementById('buy-cost-price'), unit.costPrice);
+        setCurrencyInput(document.getElementById('buy-extra-cost'), unit.extraCost);
+      } else {
+        title.textContent = 'Input Pembelian Unit HP/iPhone';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBuyModal() {
+      const modal = document.getElementById('buy-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleBuySubmit(e) {
+      e.preventDefault();
+      const editId = document.getElementById('buy-edit-id').value;
+      const purchaseDate = document.getElementById('buy-date').value || getTodayISO();
+      const status = document.getElementById('buy-status').value;
+      const name = document.getElementById('buy-name').value.trim();
+      const imei = document.getElementById('buy-imei').value.trim();
+      const condition = document.getElementById('buy-condition').value.trim();
+      const costPrice = parseRupiahInput(document.getElementById('buy-cost-price').value);
+      const extraCost = parseRupiahInput(document.getElementById('buy-extra-cost').value);
+
+      if (!name || costPrice <= 0) {
+        showToast('Lengkapi nama HP dan harga beli yang valid.', 'warning');
+        return;
+      }
+
+      if (editId) {
+        const idx = state.data.units.findIndex((u) => u.id === editId);
+        if (idx !== -1) {
+          state.data.units[idx] = {
+            ...state.data.units[idx],
+            purchaseDate,
+            status,
+            name,
+            imei,
+            condition,
+            costPrice,
+            extraCost,
+          };
+          showToast('Data unit berhasil diperbarui.', 'success');
+        }
+      } else {
+        state.data.units.unshift({
+          id: 'unit-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          purchaseDate,
+          status,
+          name,
+          imei,
+          condition,
+          costPrice,
+          extraCost,
+        });
+        if (state.selectedMonth !== 'all') {
+          state.selectedMonth = purchaseDate.slice(0, 7);
+        }
+        showToast('Pembelian unit baru berhasil dicatat.', 'success');
+      }
+
+      saveState();
+      closeBuyModal();
+      renderAll();
+    }
+
+    function requestDeleteUnit(unitId) {
+      const unit = state.data.units.find((u) => u.id === unitId);
+      if (!unit) return;
+      openConfirmModal(
+        'Hapus Unit Stok',
+        `Hapus "${unit.name}" dari daftar stok? Perhitungan total pembelian & kas akan menyesuaikan.`,
+        () => {
+          state.data.units = state.data.units.filter((u) => u.id !== unitId);
+          saveState();
+          renderAll();
+          showToast('Unit berhasil dihapus.', 'info');
+        }
+      );
+    }
+
+    function openQuickSellModal(unitId) {
+      const unit = state.data.units.find((u) => u.id === unitId);
+      if (!unit) return;
+
+      const totalModal = (Number(unit.costPrice) || 0) + (Number(unit.extraCost) || 0);
+      document.getElementById('quick-sell-unit-id').value = unit.id;
+      document.getElementById('quick-sell-unit-title').textContent = unit.name;
+      document.getElementById('quick-sell-unit-sub').textContent = `${unit.condition || 'Standar'}${unit.imei ? ` • IMEI: ${unit.imei}` : ''}`;
+      document.getElementById('quick-sell-unit-modal').textContent = `Modal Unit: ${formatRupiah(totalModal)} (Beli ${formatRupiah(unit.costPrice)} + Tambahan ${formatRupiah(unit.extraCost)})`;
+      document.getElementById('quick-sell-date').value = getDefaultDateForSelectedMonth();
+      document.getElementById('quick-sell-price').value = '';
+      document.getElementById('quick-sell-note').value = '';
+      document.getElementById('quick-sell-profit-preview').textContent = formatRupiah(-totalModal);
+
+      const modal = document.getElementById('quick-sell-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeQuickSellModal() {
+      const modal = document.getElementById('quick-sell-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateQuickSellProfit() {
+      const unitId = document.getElementById('quick-sell-unit-id').value;
+      const unit = state.data.units.find((u) => u.id === unitId);
+      const totalModal = unit ? (Number(unit.costPrice) || 0) + (Number(unit.extraCost) || 0) : 0;
+      const salePrice = parseRupiahInput(document.getElementById('quick-sell-price').value);
+      const profit = salePrice - totalModal;
+
+      const el = document.getElementById('quick-sell-profit-preview');
+      el.textContent = formatRupiah(profit);
+      el.className = `font-extrabold tabular-nums ${profit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+    }
+
+    function handleQuickSellSubmit(e) {
+      e.preventDefault();
+      const unitId = document.getElementById('quick-sell-unit-id').value;
+      const unit = state.data.units.find((u) => u.id === unitId);
+      if (!unit) return;
+
+      const saleDate = document.getElementById('quick-sell-date').value || getTodayISO();
+      const salePrice = parseRupiahInput(document.getElementById('quick-sell-price').value);
+      const note = document.getElementById('quick-sell-note').value.trim();
+
+      if (salePrice <= 0) {
+        showToast('Masukkan harga jual yang valid.', 'warning');
+        return;
+      }
+
+      unit.status = 'sold';
+      state.data.sales.push({
+        id: 'sale-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        unitId: unit.id,
+        saleDate,
+        unitName: unit.name,
+        imei: unit.imei || '',
+        costPrice: Number(unit.costPrice) || 0,
+        extraCost: Number(unit.extraCost) || 0,
+        salePrice,
+        note,
+      });
+
+      if (state.selectedMonth !== 'all') {
+        state.selectedMonth = saleDate.slice(0, 7);
+      }
+
+      saveState();
+      closeQuickSellModal();
+      renderAll();
+      showToast(`"${unit.name}" ditandai TERJUAL & laba tercatat.`, 'success');
+    }
+
+    function setSaleMode(mode) {
+      state.saleMode = mode;
+      const btnStock = document.getElementById('sale-mode-stock');
+      const btnManual = document.getElementById('sale-mode-manual');
+      const stockWrap = document.getElementById('sale-stock-select-wrap');
+      const manualWrap = document.getElementById('sale-manual-fields');
+
+      if (mode === 'stock') {
+        btnStock.className = 'py-2 px-3 rounded-lg text-xs font-semibold transition bg-white text-slate-900 shadow-2xs';
+        btnManual.className = 'py-2 px-3 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+        stockWrap.classList.remove('hidden');
+        manualWrap.classList.add('hidden');
+        onSaleUnitChange();
+      } else {
+        btnManual.className = 'py-2 px-3 rounded-lg text-xs font-semibold transition bg-white text-slate-900 shadow-2xs';
+        btnStock.className = 'py-2 px-3 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+        stockWrap.classList.add('hidden');
+        manualWrap.classList.remove('hidden');
+        document.getElementById('sale-cost-price').value = '';
+        document.getElementById('sale-extra-cost').value = '';
+        updateSaleProfitPreview();
+      }
+    }
+
+    function openSellModal() {
+      switchTab('sales');
+      setSaleMode('stock');
+      document.getElementById('sale-price')?.focus();
+    }
+
+    function renderSalesSection(m) {
+      document.getElementById('sale-date').value = getDefaultDateForSelectedMonth();
+
+      const selectEl = document.getElementById('sale-unit-select');
+      const prevSelected = selectEl.value;
+      const readyUnits = state.data.units.filter((u) => u.status === 'ready');
+
+      selectEl.innerHTML =
+        `<option value="">-- Pilih unit Ready (${readyUnits.length} tersedia) --</option>` +
+        readyUnits
+          .map((u) => {
+            const modalUnit = (Number(u.costPrice) || 0) + (Number(u.extraCost) || 0);
+            return `<option value="${u.id}">${escapeHTML(u.name)} • Modal ${formatRupiah(modalUnit)}</option>`;
+          })
+          .join('');
+
+      if (readyUnits.some((u) => u.id === prevSelected)) {
+        selectEl.value = prevSelected;
+      }
+
+      document.getElementById('sales-total-gross-profit').textContent = formatRupiah(m.periodGrossProfit);
+
+      const listEl = document.getElementById('sales-list-container');
+      if (m.periodSales.length === 0) {
+        listEl.innerHTML = `
+          <div class="py-10 text-center text-sm text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            Belum ada penjualan tercatat pada periode ini.
+          </div>
+        `;
+        return;
+      }
+
+      const reversedSales = [...m.periodSales].reverse();
+      listEl.innerHTML = reversedSales
+        .map((s) => {
+          const costPrice = Number(s.costPrice) || 0;
+          const extraCost = Number(s.extraCost) || 0;
+          const modalUnit = costPrice + extraCost;
+          const salePrice = Number(s.salePrice) || 0;
+          const grossProfit = salePrice - modalUnit;
+
+          return `
+            <div class="p-4 rounded-xl border border-slate-200/90 bg-slate-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="space-y-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs text-slate-400 tabular-nums">${escapeHTML(s.saleDate)}</span>
+                  ${s.imei ? `<span class="text-[11px] font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded">${escapeHTML(s.imei)}</span>` : ''}
+                </div>
+                <h3 class="text-sm font-bold text-slate-900">${escapeHTML(s.unitName)}</h3>
+                <p class="text-xs text-slate-500 tabular-nums">
+                  Modal: ${formatRupiah(modalUnit)} • Jual: <strong class="text-slate-800">${formatRupiah(salePrice)}</strong>
+                  ${s.note ? ` • ${escapeHTML(s.note)}` : ''}
+                </p>
+              </div>
+
+              <div class="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/60 shrink-0">
+                <div class="text-left sm:text-right tabular-nums">
+                  <span class="text-[10px] text-slate-400 block">Laba Kotor</span>
+                  <span class="text-sm font-extrabold ${grossProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}">
+                    ${grossProfit >= 0 ? '+' : ''}${formatRupiah(grossProfit)}
+                  </span>
+                </div>
+                <button onclick="requestDeleteSale('${s.id}')" class="px-2.5 py-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-semibold transition">
+                  Hapus
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      updateSaleProfitPreview();
+    }
+
+    function onSaleUnitChange() {
+      const unitId = document.getElementById('sale-unit-select').value;
+      const unit = state.data.units.find((u) => u.id === unitId);
+      if (unit) {
+        setCurrencyInput(document.getElementById('sale-cost-price'), unit.costPrice);
+        setCurrencyInput(document.getElementById('sale-extra-cost'), unit.extraCost);
+      }
+      updateSaleProfitPreview();
+    }
+
+    function updateSaleProfitPreview() {
+      const costPrice = parseRupiahInput(document.getElementById('sale-cost-price').value);
+      const extraCost = parseRupiahInput(document.getElementById('sale-extra-cost').value);
+      const salePrice = parseRupiahInput(document.getElementById('sale-price').value);
+
+      const totalModal = costPrice + extraCost;
+      const grossProfit = salePrice - totalModal;
+
+      document.getElementById('sale-preview-modal').textContent = formatRupiah(totalModal);
+      const profitEl = document.getElementById('sale-preview-profit');
+      profitEl.textContent = formatRupiah(grossProfit);
+      profitEl.className = `font-extrabold tabular-nums ${grossProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+    }
+
+    function handleSaleSubmit(e) {
+      e.preventDefault();
+      const saleDate = document.getElementById('sale-date').value || getTodayISO();
+      const costPrice = parseRupiahInput(document.getElementById('sale-cost-price').value);
+      const extraCost = parseRupiahInput(document.getElementById('sale-extra-cost').value);
+      const salePrice = parseRupiahInput(document.getElementById('sale-price').value);
+      const note = document.getElementById('sale-note').value.trim();
+
+      if (salePrice <= 0) {
+        showToast('Masukkan harga jual yang valid.', 'warning');
+        return;
+      }
+
+      let unitId = null;
+      let unitName = '';
+      let imei = '';
+
+      if (state.saleMode === 'stock') {
+        const selectedId = document.getElementById('sale-unit-select').value;
+        const unit = state.data.units.find((u) => u.id === selectedId);
+        if (!unit) {
+          showToast('Silakan pilih unit Ready terlebih dahulu atau gunakan mode Input Manual.', 'warning');
+          return;
+        }
+        unit.status = 'sold';
+        unitId = unit.id;
+        unitName = unit.name;
+        imei = unit.imei || '';
+      } else {
+        unitName = document.getElementById('sale-manual-name').value.trim();
+        imei = document.getElementById('sale-manual-imei').value.trim();
+        if (!unitName) {
+          showToast('Masukkan nama/tipe HP untuk penjualan manual.', 'warning');
+          return;
+        }
+      }
+
+      state.data.sales.push({
+        id: 'sale-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        unitId,
+        saleDate,
+        unitName,
+        imei,
+        costPrice,
+        extraCost,
+        salePrice,
+        note,
+      });
+
+      if (state.selectedMonth !== 'all') {
+        state.selectedMonth = saleDate.slice(0, 7);
+      }
+
+      saveState();
+      document.getElementById('sale-form').reset();
+      renderAll();
+      showToast(`Penjualan "${unitName}" berhasil dicatat.`, 'success');
+    }
+
+    function requestDeleteSale(saleId) {
+      const sale = state.data.sales.find((s) => s.id === saleId);
+      if (!sale) return;
+
+      openConfirmModal(
+        'Hapus Riwayat Penjualan',
+        `Hapus penjualan "${sale.unitName}"? Jika unit berasal dari stok, statusnya akan dikembalikan menjadi Ready.`,
+        () => {
+          state.data.sales = state.data.sales.filter((s) => s.id !== saleId);
+          if (sale.unitId) {
+            const linkedUnit = state.data.units.find((u) => u.id === sale.unitId);
+            if (linkedUnit) linkedUnit.status = 'ready';
+          }
+          saveState();
+          renderAll();
+          showToast('Riwayat penjualan dihapus.', 'info');
+        }
+      );
+    }
+
+    function renderFinanceSection(m) {
+      const capInput = document.getElementById('initial-capital-input');
+      if (document.activeElement !== capInput) {
+        setCurrencyInput(capInput, state.data.initialCapital);
+      }
+      document.getElementById('finance-total-ops').textContent = formatRupiah(m.periodExpensesTotal);
+      document.getElementById('ops-date').value = getDefaultDateForSelectedMonth();
+
+      const opsContainer = document.getElementById('ops-list-container');
+      if (m.periodExpenses.length === 0) {
+        opsContainer.innerHTML = `
+          <div class="py-8 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            Belum ada biaya operasional tercatat pada periode ini.
+          </div>
+        `;
+        return;
+      }
+
+      opsContainer.innerHTML = [...m.periodExpenses]
+        .reverse()
+        .map((exp) => `
+          <div class="p-3.5 rounded-xl border border-slate-200/80 bg-white flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-900">${escapeHTML(exp.category)}</span>
+                <span class="text-[11px] text-slate-400 tabular-nums">• ${escapeHTML(exp.date)}</span>
+              </div>
+              <p class="text-xs text-slate-500 truncate">${escapeHTML(exp.note || 'Biaya operasional')}</p>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+              <span class="text-sm font-extrabold text-rose-600 tabular-nums">− ${formatRupiah(exp.amount)}</span>
+              <button onclick="requestDeleteExpense('${exp.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 text-xs font-semibold transition">
+                Hapus
+              </button>
+            </div>
+          </div>
+        `)
+        .join('');
+    }
+
+    function handleCapitalSubmit(e) {
+      e.preventDefault();
+      const newCapital = parseRupiahInput(document.getElementById('initial-capital-input').value);
+      state.data.initialCapital = newCapital;
+      saveState();
+      renderAll();
+      showToast('Modal awal berhasil disimpan.', 'success');
+    }
+
+    function handleOpsSubmit(e) {
+      e.preventDefault();
+      const date = document.getElementById('ops-date').value || getTodayISO();
+      const category = document.getElementById('ops-category').value.trim();
+      const amount = parseRupiahInput(document.getElementById('ops-amount').value);
+      const note = document.getElementById('ops-note').value.trim();
+
+      if (!category || amount <= 0) {
+        showToast('Lengkapi kategori dan nominal biaya operasional.', 'warning');
+        return;
+      }
+
+      state.data.expenses.push({
+        id: 'exp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        date,
+        category,
+        amount,
+        note,
+      });
+
+      if (state.selectedMonth !== 'all') {
+        state.selectedMonth = date.slice(0, 7);
+      }
+
+      saveState();
+      document.getElementById('ops-form').reset();
+      renderAll();
+      showToast('Biaya operasional ditambahkan.', 'success');
+    }
+
+    function requestDeleteExpense(expId) {
+      const exp = state.data.expenses.find((item) => item.id === expId);
+      if (!exp) return;
+
+      openConfirmModal(
+        'Hapus Biaya Operasional',
+        `Hapus pengeluaran "${exp.category}" (${formatRupiah(exp.amount)})?`,
+        () => {
+          state.data.expenses = state.data.expenses.filter((item) => item.id !== expId);
+          saveState();
+          renderAll();
+          showToast('Biaya operasional dihapus.', 'info');
+        }
+      );
+    }
+
+    /* ===================================================================== */
+    /* FITUR UNDUH LAPORAN BULANAN (CSV / EXCEL & HTML PRINT REPORT)         */
+    /* ===================================================================== */
+
+    function updateReportPreviewCard() {
+      const selectEl = document.getElementById('report-month-select');
+      if (!selectEl) return;
+      const monthKey = selectEl.value || getCurrentMonthKey();
+      const m = calculateMetrics(monthKey);
+
+      document.getElementById('rep-prev-bought').textContent = `${m.periodUnits.length} unit`;
+      document.getElementById('rep-prev-sold').textContent = `${m.periodSoldCount} unit`;
+      document.getElementById('rep-prev-sales').textContent = formatRupiah(m.periodSalesRevenue);
+
+      const netEl = document.getElementById('rep-prev-net');
+      netEl.textContent = formatRupiah(m.periodNetProfit);
+      netEl.className = `text-base sm:text-lg font-extrabold ${
+        m.periodNetProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'
+      }`;
+    }
+
+    function csvEscape(val) {
+      const str = String(val ?? '');
+      if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes(';')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    }
+
+    /**
+     * Unduh Laporan Bulanan dalam format CSV (kompatibel langsung dengan Microsoft Excel & Google Sheets).
+     */
+    function downloadMonthlyCSV() {
+      const monthKey = document.getElementById('report-month-select')?.value || getCurrentMonthKey();
+      const monthLabel = formatMonthLabel(monthKey);
+      const m = calculateMetrics(monthKey);
+
+      const rows = [];
+      rows.push(['LAPORAN KEUANGAN & STOK BULANAN - iPHONE & HP LEDGER']);
+      rows.push(['Periode Laporan', monthLabel]);
+      rows.push(['Tanggal Unduh', getTodayISO()]);
+      rows.push([]);
+
+      // Ringkasan Keuangan Bulanan
+      rows.push(['RINGKASAN KEUANGAN PERIODE']);
+      rows.push(['Keterangan', 'Nilai (Rp)']);
+      rows.push(['Total Pembelian Unit Bulan Ini', m.periodPurchases]);
+      rows.push(['Total Omzet Penjualan Bulan Ini', m.periodSalesRevenue]);
+      rows.push(['Total Laba Kotor Unit Terjual', m.periodGrossProfit]);
+      rows.push(['Total Biaya Operasional Bulan Ini', m.periodExpensesTotal]);
+      rows.push(['LABA BERSIH BULAN INI', m.periodNetProfit]);
+      rows.push(['Posisi Kas Aktif Keseluruhan', m.cashAvailable]);
+      rows.push(['Nilai Stok Ready Saat Ini', m.stockValue]);
+      rows.push([]);
+
+      // Tabel Penjualan
+      rows.push(['DAFTAR PENJUALAN UNIT']);
+      rows.push(['No', 'Tanggal Jual', 'Nama / Tipe HP', 'IMEI', 'Modal Unit (Rp)', 'Harga Jual (Rp)', 'Laba Kotor (Rp)', 'Catatan']);
+      if (m.periodSales.length === 0) {
+        rows.push(['-', 'Tidak ada penjualan pada bulan ini']);
+      } else {
+        m.periodSales.forEach((s, idx) => {
+          const modal = (Number(s.costPrice) || 0) + (Number(s.extraCost) || 0);
+          const profit = (Number(s.salePrice) || 0) - modal;
+          rows.push([idx + 1, s.saleDate, s.unitName, s.imei || '-', modal, Number(s.salePrice) || 0, profit, s.note || '-']);
+        });
+      }
+      rows.push([]);
+
+      // Tabel Pembelian Stok
+      rows.push(['DAFTAR PEMBELIAN UNIT']);
+      rows.push(['No', 'Tanggal Beli', 'Nama / Tipe HP', 'IMEI', 'Kondisi', 'Harga Beli (Rp)', 'Biaya Tambahan (Rp)', 'Total Modal (Rp)', 'Status']);
+      if (m.periodUnits.length === 0) {
+        rows.push(['-', 'Tidak ada pembelian unit pada bulan ini']);
+      } else {
+        m.periodUnits.forEach((u, idx) => {
+          const beli = Number(u.costPrice) || 0;
+          const extra = Number(u.extraCost) || 0;
+          rows.push([idx + 1, u.purchaseDate, u.name, u.imei || '-', u.condition || '-', beli, extra, beli + extra, u.status.toUpperCase()]);
+        });
+      }
+      rows.push([]);
+
+      // Tabel Biaya Operasional
+      rows.push(['DAFTAR BIAYA OPERASIONAL']);
+      rows.push(['No', 'Tanggal', 'Kategori', 'Nominal (Rp)', 'Keterangan']);
+      if (m.periodExpenses.length === 0) {
+        rows.push(['-', 'Tidak ada biaya operasional pada bulan ini']);
+      } else {
+        m.periodExpenses.forEach((e, idx) => {
+          rows.push([idx + 1, e.date, e.category, Number(e.amount) || 0, e.note || '-']);
+        });
+      }
+
+      const csvContent = '\uFEFF' + rows.map((r) => r.map(csvEscape).join(',')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Laporan-Bulanan-HP-${monthKey}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Laporan CSV ${monthLabel} berhasil diunduh.`, 'success');
+    }
+
+    /**
+     * Unduh Dokumen Laporan Bulanan Rapi Siap Cetak / Simpan PDF (.html).
+     */
+    function downloadMonthlyPrintReport() {
+      const monthKey = document.getElementById('report-month-select')?.value || getCurrentMonthKey();
+      const monthLabel = formatMonthLabel(monthKey);
+      const m = calculateMetrics(monthKey);
+
+      const salesRowsHTML = m.periodSales.length
+        ? m.periodSales
+            .map((s, i) => {
+              const modal = (Number(s.costPrice) || 0) + (Number(s.extraCost) || 0);
+              const profit = (Number(s.salePrice) || 0) - modal;
+              return `
+                <tr>
+                  <td>${i + 1}</td>
+                  <td>${escapeHTML(s.saleDate)}</td>
+                  <td><strong>${escapeHTML(s.unitName)}</strong><br><small>${escapeHTML(s.imei || '-')}</small></td>
+                  <td style="text-align:right">${formatRupiah(modal)}</td>
+                  <td style="text-align:right">${formatRupiah(s.salePrice)}</td>
+                  <td style="text-align:right;color:${profit >= 0 ? '#047857' : '#be123c'};font-weight:700">${formatRupiah(profit)}</td>
+                  <td>${escapeHTML(s.note || '-')}</td>
+                </tr>
+              `;
+            })
+            .join('')
+        : `<tr><td colspan="7" style="text-align:center;color:#64748b">Tidak ada transaksi penjualan pada periode ini.</td></tr>`;
+
+      const buyRowsHTML = m.periodUnits.length
+        ? m.periodUnits
+            .map((u, i) => {
+              const modal = (Number(u.costPrice) || 0) + (Number(u.extraCost) || 0);
+              return `
+                <tr>
+                  <td>${i + 1}</td>
+                  <td>${escapeHTML(u.purchaseDate)}</td>
+                  <td><strong>${escapeHTML(u.name)}</strong><br><small>${escapeHTML(u.condition || '-')}</small></td>
+                  <td>${escapeHTML(u.imei || '-')}</td>
+                  <td style="text-align:right">${formatRupiah(modal)}</td>
+                  <td>${u.status === 'ready' ? 'READY' : 'TERJUAL'}</td>
+                </tr>
+              `;
+            })
+            .join('')
+        : `<tr><td colspan="6" style="text-align:center;color:#64748b">Tidak ada pembelian unit pada periode ini.</td></tr>`;
+
+      const opsRowsHTML = m.periodExpenses.length
+        ? m.periodExpenses
+            .map(
+              (e, i) => `
+                <tr>
+                  <td>${i + 1}</td>
+                  <td>${escapeHTML(e.date)}</td>
+                  <td>${escapeHTML(e.category)}</td>
+                  <td>${escapeHTML(e.note || '-')}</td>
+                  <td style="text-align:right">${formatRupiah(e.amount)}</td>
+                </tr>
+              `
+            )
+            .join('')
+        : `<tr><td colspan="5" style="text-align:center;color:#64748b">Tidak ada biaya operasional pada periode ini.</td></tr>`;
+
+      const reportHTML = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Laporan Bulanan ${escapeHTML(monthLabel)}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #1e293b; margin: 32px; line-height: 1.5; }
+    .header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #312e81; padding-bottom: 12px; margin-bottom: 20px; }
+    .header h1 { margin: 0; font-size: 20px; color: #1e1b4b; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: #64748b; }
+    .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+    .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; background: #f8fafc; }
+    .card span { font-size: 11px; color: #64748b; display: block; text-transform: uppercase; }
+    .card strong { font-size: 16px; color: #0f172a; margin-top: 4px; display: block; }
+    h2 { font-size: 14px; text-transform: uppercase; color: #312e81; margin: 24px 0 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 16px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
+    th { background: #f1f5f9; font-weight: 700; }
+    .print-btn { background: #4f46e5; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    @media print { .no-print { display: none; } body { margin: 16px; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>LAPORAN BULANAN STOK & LABA HP/IPHONE</h1>
+      <p>Periode: <strong>${escapeHTML(monthLabel)}</strong> • Dicetak pada: ${getTodayISO()}</p>
+    </div>
+    <button class="print-btn no-print" onclick="window.print()">Cetak / Simpan PDF</button>
+  </div>
+
+  <div class="summary-grid">
+    <div class="card"><span>Omzet Penjualan</span><strong>${formatRupiah(m.periodSalesRevenue)}</strong></div>
+    <div class="card"><span>Laba Kotor Terjual</span><strong>${formatRupiah(m.periodGrossProfit)}</strong></div>
+    <div class="card"><span>Biaya Operasional</span><strong>${formatRupiah(m.periodExpensesTotal)}</strong></div>
+    <div class="card"><span>Laba Bersih Bulan</span><strong style="color:${m.periodNetProfit >= 0 ? '#047857' : '#be123c'}">${formatRupiah(m.periodNetProfit)}</strong></div>
+  </div>
+
+  <h2>1. Rincian Penjualan Unit (${m.periodSoldCount} Unit)</h2>
+  <table>
+    <thead>
+      <tr><th>No</th><th>Tanggal</th><th>Tipe HP & IMEI</th><th style="text-align:right">Modal</th><th style="text-align:right">Harga Jual</th><th style="text-align:right">Laba Kotor</th><th>Catatan</th></tr>
+    </thead>
+    <tbody>${salesRowsHTML}</tbody>
+  </table>
+
+  <h2>2. Rincian Pembelian Stok (${m.periodUnits.length} Unit)</h2>
+  <table>
+    <thead>
+      <tr><th>No</th><th>Tanggal</th><th>Tipe HP & Kondisi</th><th>IMEI</th><th style="text-align:right">Total Modal</th><th>Status</th></tr>
+    </thead>
+    <tbody>${buyRowsHTML}</tbody>
+  </table>
+
+  <h2>3. Rincian Biaya Operasional</h2>
+  <table>
+    <thead>
+      <tr><th>No</th><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th style="text-align:right">Nominal</th></tr>
+    </thead>
+    <tbody>${opsRowsHTML}</tbody>
+  </table>
+</body>
+</html>`;
+
+      const blob = new Blob([reportHTML], { type: 'text/html;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Dokumen-Laporan-HP-${monthKey}.html`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Dokumen laporan ${monthLabel} berhasil diunduh.`, 'success');
+    }
+
+    function exportBackupJSON() {
+      try {
+        const payload = {
+          app: 'iPhone & HP Ledger',
+          exportedAt: new Date().toISOString(),
+          data: state.data,
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `rekap-stok-hp-${getTodayISO()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('File backup JSON berhasil diunduh.', 'success');
+      } catch (err) {
+        console.error('Export gagal:', err);
+        showToast('Gagal mengekspor data JSON.', 'error');
+      }
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const imported = parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+
+          if (!Array.isArray(imported.units) || !Array.isArray(imported.sales)) {
+            showToast('Struktur file JSON tidak sesuai format rekap stok.', 'error');
+            return;
+          }
+
+          state.data = {
+            initialCapital: Number(imported.initialCapital) || 0,
+            units: imported.units,
+            sales: imported.sales,
+            expenses: Array.isArray(imported.expenses) ? imported.expenses : [],
+          };
+          saveState();
+          renderAll();
+          showToast('Data berhasil dipulihkan dari file JSON.', 'success');
+        } catch (err) {
+          console.error('Import JSON gagal:', err);
+          showToast('File JSON tidak valid atau rusak.', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function requestLoadSampleData() {
+      openConfirmModal(
+        'Muat Data Contoh',
+        'Data saat ini akan diganti dengan data contoh multi-bulan. Lanjutkan?',
+        () => {
+          state.data = createSampleData();
+          state.selectedMonth = getCurrentMonthKey();
+          saveState();
+          renderAll();
+          showToast('Data contoh multi-bulan berhasil dimuat.', 'success');
+        }
+      );
+    }
+
+    function requestResetData() {
+      openConfirmModal(
+        'Reset Seluruh Data',
+        'Semua stok, penjualan, biaya operasional, dan modal awal akan dikosongkan. Tindakan ini tidak bisa dibatalkan.',
+        () => {
+          state.data = {
+            initialCapital: 0,
+            units: [],
+            sales: [],
+            expenses: [],
+          };
+          state.selectedMonth = getCurrentMonthKey();
+          saveState();
+          renderAll();
+          showToast('Seluruh data telah direset. Silakan atur Modal Awal Anda.', 'info');
+        }
+      );
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      pendingConfirmAction = onConfirm;
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      const okBtn = document.getElementById('confirm-ok-btn');
+      okBtn.onclick = () => {
+        const fn = pendingConfirmAction;
+        closeConfirmModal();
+        if (typeof fn === 'function') fn();
+      };
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      pendingConfirmAction = null;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.querySelectorAll('[data-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchTab(btn.dataset.nav);
+      });
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      state.selectedMonth = getCurrentMonthKey();
+      switchTab('dashboard');
+    });
+  </script>
+</body>
+</html>
